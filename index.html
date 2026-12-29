@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SPILX • Bölge Araştırma</title>
+  
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Space+Grotesk:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --bg-dark: #01030a;
+      --bg-darker: #000105;
+      --panel-bg: rgba(4, 8, 20, 0.72);
+      --panel-bg-solid: rgba(4, 8, 20, 0.92);
+      --glass-border: rgba(0, 217, 255, 0.25);
+      --glass-border-bright: rgba(0, 217, 255, 0.65);
+      --text-main: #e8eef6;
+      --text-muted: #7a8ba0;
+      --cyan: #00d9ff;
+      --cyan-glow: rgba(0, 217, 255, 0.55);
+      --purple: #a855f7;
+      --purple-glow: rgba(168, 85, 247, 0.5);
+      --pink: #ec4899;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    html, body {
+      height: 100%;
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg-dark);
+      overflow: hidden;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ============ ARKA PLAN EFEKTLERİ ============ */
+    .bg-orbs {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+    }
+    .bg-orbs::before, .bg-orbs::after {
+      content: ''; position: absolute; width: 700px; height: 700px;
+      border-radius: 50%; filter: blur(140px); opacity: 0.14;
+    }
+    .bg-orbs::before {
+      background: var(--cyan); top: -300px; left: -300px;
+      animation: orbMove 22s ease-in-out infinite;
+    }
+    .bg-orbs::after {
+      background: var(--purple); bottom: -300px; right: -300px;
+      animation: orbMove 28s ease-in-out infinite reverse;
+    }
+    @keyframes orbMove {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(140px, 100px) scale(1.15); }
+    }
+
+    .grid-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2;
+      background-image:
+        linear-gradient(rgba(0, 217, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 217, 255, 0.035) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse at center, black 30%, transparent 85%);
+      -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 85%);
+    }
+
+    /* ============ HARİTA ============ */
+    #map {
+      height: 100%; width: 100%; z-index: 1; background: #000;
+      cursor: crosshair;
+      filter: saturate(115%) contrast(105%);
+    }
+
+    .scanlines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 401;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.12) 0px,
+        rgba(0, 0, 0, 0.12) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      opacity: 0.35;
+      mix-blend-mode: multiply;
+    }
+
+    .vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 400;
+      background: radial-gradient(ellipse at center, transparent 25%, rgba(1, 3, 10, 0.9) 100%);
+      box-shadow: inset 0 0 120px rgba(0, 217, 255, 0.08);
+    }
+
+    /* ============ KONTROL PANELİ ============ */
+    .control-panel {
+      position: absolute; top: 24px; left: 24px; z-index: 1000;
+      width: 320px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(24px) saturate(150%);
+      -webkit-backdrop-filter: blur(24px) saturate(150%);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 22px;
+      color: var(--text-main);
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.85),
+        0 0 0 1px rgba(0, 217, 255, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        inset 0 0 30px rgba(0, 217, 255, 0.06);
+      display: flex; flex-direction: column; gap: 16px;
+      animation: panelIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Köşe braketleri */
+    .control-panel::before, .control-panel::after,
+    .main-analysis-panel::before, .main-analysis-panel::after {
+      content: ''; position: absolute; width: 14px; height: 14px;
+      border: 1.5px solid var(--cyan);
+      pointer-events: none;
+    }
+    .control-panel::before { top: -1px; left: -1px; border-right: none; border-bottom: none; border-top-left-radius: 18px; }
+    .control-panel::after { bottom: -1px; right: -1px; border-left: none; border-top: none; border-bottom-right-radius: 18px; }
+    .main-analysis-panel::before { top: -1px; left: -1px; border-right: none; border-bottom: none; border-top-left-radius: 18px; }
+    .main-analysis-panel::after { bottom: -1px; right: -1px; border-left: none; border-top: none; border-bottom-right-radius: 18px; }
+
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(-20px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ============ MARKA / LOGO ============ */
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(0, 217, 255, 0.12);
+    }
+    .brand-icon {
+      width: 42px; height: 42px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      color: var(--cyan);
+    }
+    .brand-icon svg {
+      width: 34px; height: 34px;
+      filter: drop-shadow(0 0 8px var(--cyan-glow));
+      animation: eyePulse 3s ease-in-out infinite;
+    }
+    .brand-icon::before {
+      content: ''; position: absolute; inset: 0;
+      border: 1px solid rgba(0, 217, 255, 0.4);
+      border-radius: 50%;
+      animation: ringPulse 2.5s ease-out infinite;
+    }
+    @keyframes eyePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(0.92); }
+    }
+    @keyframes ringPulse {
+      0% { transform: scale(1); opacity: 0.8; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
+
+    .brand-text h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: 17px; font-weight: 800;
+      color: #fff;
+      letter-spacing: 3px;
+      line-height: 1;
+      text-shadow: 0 0 14px var(--cyan-glow);
+    }
+    .brand-text span {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9.5px; color: var(--cyan);
+      letter-spacing: 2.5px;
+      opacity: 0.75;
+    }
+
+    /* ============ ARAMA KUTUSU ============ */
+    .search-box { position: relative; width: 100%; }
+    .search-box input {
+      width: 100%;
+      padding: 13px 16px 13px 42px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(0, 217, 255, 0.25);
+      border-radius: 10px;
+      color: var(--cyan);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 13px;
+      letter-spacing: 1px;
+      transition: all 0.3s;
+    }
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px var(--cyan-glow), inset 0 0 12px rgba(0, 217, 255, 0.08);
+      background: rgba(0, 10, 20, 0.7);
+    }
+    .search-box input::placeholder { color: rgba(0, 217, 255, 0.4); letter-spacing: 1.5px; }
+    .search-box .search-icon {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      color: var(--cyan); width: 17px; height: 17px;
+      pointer-events: none;
+    }
+
+    /* ============ KOORDİNAT KUTUSU ============ */
+    .coord-box {
+      background: linear-gradient(135deg, rgba(0, 217, 255, 0.06), rgba(0, 0, 0, 0.5));
+      border: 1px solid rgba(0, 217, 255, 0.2);
+      border-radius: 10px;
+      padding: 13px 15px;
+      display: flex; flex-direction: column; gap: 10px;
+      border-left: 3px solid var(--cyan);
+      position: relative;
+      overflow: hidden;
+    }
+    .coord-box::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(0, 217, 255, 0.08), transparent);
+      transform: translateX(-100%);
+      animation: coordShine 4s ease-in-out infinite;
+    }
+    @keyframes coordShine {
+      0%, 100% { transform: translateX(-100%); }
+      50% { transform: translateX(100%); }
+    }
+    .coord-row { display: flex; justify-content: space-between; font-size: 13px; align-items: center; }
+    .coord-label {
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--text-muted); font-size: 10.5px;
+      letter-spacing: 2px;
+    }
+    .coord-val {
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--cyan); font-weight: 600; font-size: 14px;
+      text-shadow: 0 0 8px var(--cyan-glow);
+    }
+
+    /* ============ BUTONLAR ============ */
+    .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
+    .btn-group.full { grid-template-columns: 1fr; }
+    
+    button {
+      padding: 13px;
+      border-radius: 10px;
+      font-size: 12px; font-weight: 600;
+      cursor: pointer; border: 1px solid transparent;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      font-family: 'Space Grotesk', sans-serif;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      letter-spacing: 1px; text-transform: uppercase;
+      position: relative; overflow: hidden;
+    }
+    button svg { width: 15px; height: 15px; flex-shrink: 0; }
+    button:disabled { opacity: 0.3; cursor: not-allowed; filter: grayscale(100%); }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(0, 217, 255, 0.12), rgba(0, 217, 255, 0.05));
+      color: var(--cyan);
+      border-color: rgba(0, 217, 255, 0.45);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--cyan); color: #001018;
+      box-shadow: 0 0 24px var(--cyan-glow), 0 0 40px rgba(0, 217, 255, 0.3);
+      transform: translateY(-1px);
+    }
+    
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-main);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(0, 217, 255, 0.08);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    .btn-gps {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(16, 185, 129, 0.05));
+      color: var(--success);
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+    .btn-gps:hover:not(:disabled) {
+      background: var(--success); color: #001008;
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.55);
+      transform: translateY(-1px);
+    }
+
+    /* ============ SPILX YER ALTI BUTONU ============ */
+    .btn-spilx {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(168, 85, 247, 0.05));
+      color: #c084fc;
+      border-color: rgba(168, 85, 247, 0.55);
+      text-shadow: 0 0 10px rgba(168, 85, 247, 0.6);
+      animation: spilxPulse 2.6s ease-in-out infinite;
+    }
+    .btn-spilx svg { filter: drop-shadow(0 0 6px var(--purple-glow)); }
+    .btn-spilx:hover {
+      background: linear-gradient(135deg, #a855f7, #7c3aed);
+      color: #fff;
+      border-color: #c084fc;
+      box-shadow: 0 0 26px var(--purple-glow), 0 0 48px rgba(168, 85, 247, 0.35);
+      transform: translateY(-1px);
+    }
+    @keyframes spilxPulse {
+      0%, 100% { box-shadow: 0 0 0 rgba(168, 85, 247, 0); }
+      50% { box-shadow: 0 0 18px rgba(168, 85, 247, 0.35); }
+    }
+
+    /* ============ KATMAN SEÇİCİ (ÇOKLU GÖRÜNTÜLEME) ============ */
+    .layer-switcher {
+      position: absolute;
+      bottom: 28px; left: 50%; transform: translateX(-50%);
+      z-index: 1000;
+      display: flex; gap: 4px;
+      padding: 6px;
+      background: var(--panel-bg-solid);
+      backdrop-filter: blur(24px) saturate(150%);
+      -webkit-backdrop-filter: blur(24px) saturate(150%);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.9),
+        0 0 0 1px rgba(0, 217, 255, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      animation: layerIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+    }
+    @keyframes layerIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    .layer-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 10px 16px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      min-width: 78px;
+    }
+    .layer-btn svg { width: 20px; height: 20px; transition: transform 0.25s; }
+    .layer-btn span {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9.5px; letter-spacing: 1.5px; font-weight: 600;
+    }
+    .layer-btn:hover {
+      color: var(--cyan);
+      background: rgba(0, 217, 255, 0.06);
+    }
+    .layer-btn:hover svg { transform: scale(1.15); }
+    .layer-btn.active {
+      color: var(--cyan);
+      background: linear-gradient(135deg, rgba(0, 217, 255, 0.18), rgba(0, 217, 255, 0.04));
+      border-color: rgba(0, 217, 255, 0.45);
+      box-shadow: 0 0 18px rgba(0, 217, 255, 0.25), inset 0 0 12px rgba(0, 217, 255, 0.08);
+    }
+    .layer-btn.active svg { filter: drop-shadow(0 0 6px var(--cyan-glow)); }
+
+    /* ============ SONUÇ PANELİ ============ */
+    .results-container {
+      position: absolute; top: 24px; right: 24px; z-index: 1000;
+      width: 480px; max-height: calc(100vh - 48px);
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    /* TERMINAL */
+    .terminal-card {
+      display: none;
+      background: rgba(0, 4, 10, 0.96);
+      border: 1px solid var(--cyan);
+      border-radius: 14px; padding: 20px;
+      box-shadow: 0 0 30px rgba(0, 217, 255, 0.25), inset 0 0 20px rgba(0, 217, 255, 0.04);
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--success); font-size: 12.5px; line-height: 1.65;
+      position: relative;
+    }
+    .terminal-card.active { display: block; animation: fadeIn 0.35s ease; }
+    .terminal-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      animation: scanTop 2.5s linear infinite;
+    }
+    @keyframes scanTop {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .log-line { margin-bottom: 5px; word-break: break-all; }
+    .log-time { color: var(--text-muted); margin-right: 8px; }
+    .log-err { color: var(--danger); }
+    .log-warn { color: var(--warning); }
+    .log-info { color: var(--cyan); }
+    .log-success { color: var(--success); }
+    .cursor {
+      display: inline-block; width: 8px; height: 13px; background: var(--cyan);
+      animation: blink 1s step-end infinite; vertical-align: middle; margin-left: 4px;
+      box-shadow: 0 0 8px var(--cyan-glow);
+    }
+
+    /* ANA ANALİZ PANELİ */
+    .main-analysis-panel {
+      display: none;
+      background: var(--panel-bg);
+      backdrop-filter: blur(28px) saturate(150%);
+      -webkit-backdrop-filter: blur(28px) saturate(150%);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      color: var(--text-main);
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.9),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        inset 0 0 40px rgba(0, 217, 255, 0.04);
+      flex-direction: column; overflow: hidden;
+      max-height: calc(100vh - 48px);
+      position: relative;
+    }
+    .main-analysis-panel.active { display: flex; animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+
+    .panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 22px;
+      border-bottom: 1px solid rgba(0, 217, 255, 0.15);
+      background: linear-gradient(180deg, rgba(0, 217, 255, 0.08), transparent);
+    }
+    .panel-header h2 {
+      font-family: 'Orbitron', monospace;
+      font-size: 15px; color: var(--cyan);
+      display: flex; align-items: center; gap: 10px;
+      text-transform: uppercase; letter-spacing: 2px; font-weight: 700;
+      text-shadow: 0 0 14px var(--cyan-glow);
+    }
+    .close-btn {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: var(--danger); font-size: 18px; line-height: 1;
+      cursor: pointer; transition: all 0.2s; padding: 5px 10px;
+      border-radius: 8px; font-family: inherit;
+    }
+    .close-btn:hover {
+      background: var(--danger); color: #fff;
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.6);
+    }
+
+    .panel-body {
+      padding: 24px; overflow-y: auto;
+      font-size: 14.5px; line-height: 1.85; color: #cbd5e1;
+    }
+    
+    .panel-body::-webkit-scrollbar { width: 6px; }
+    .panel-body::-webkit-scrollbar-track { background: transparent; }
+    .panel-body::-webkit-scrollbar-thumb {
+      background: rgba(0, 217, 255, 0.4); border-radius: 10px;
+    }
+    .panel-body::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+
+    .panel-body h3 {
+      color: var(--cyan); font-family: 'Orbitron', monospace;
+      font-size: 13.5px; margin-top: 26px; margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed rgba(0, 217, 255, 0.3);
+      letter-spacing: 1.5px; font-weight: 700;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .panel-body h3::before {
+      content: '◆'; color: var(--cyan); font-size: 10px;
+      filter: drop-shadow(0 0 6px var(--cyan-glow));
+    }
+    .panel-body h3:first-child { margin-top: 0; }
+    .panel-body p { margin-bottom: 16px; text-align: justify; }
+    .panel-body ul { padding-left: 22px; margin-bottom: 16px; list-style: none; }
+    .panel-body li {
+      margin-bottom: 10px; padding-left: 12px; position: relative;
+    }
+    .panel-body li::before {
+      content: '▸'; color: var(--cyan); position: absolute; left: 0;
+      text-shadow: 0 0 6px var(--cyan-glow);
+    }
+    .panel-body strong { color: #fff; font-weight: 600; }
+
+    /* SPINNER */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(0, 217, 255, 0.3);
+      border-top-color: var(--cyan);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    /* ANİMASYONLAR */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* İŞARETÇİLER */
+    .god-eye-marker {
+      width: 34px; height: 34px; position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .god-eye-marker::before {
+      content: ''; position: absolute; width: 100%; height: 100%;
+      border: 2px solid var(--cyan); border-radius: 50%;
+      animation: radarScan 2s infinite cubic-bezier(0.1, 0.8, 0.3, 1);
+      box-shadow: 0 0 12px var(--cyan-glow);
+    }
+    .god-eye-marker::after {
+      content: ''; width: 8px; height: 8px; background: #fff;
+      border-radius: 50%;
+      box-shadow: 0 0 12px var(--cyan), 0 0 24px var(--cyan), 0 0 36px var(--cyan);
+    }
+    @keyframes radarScan {
+      0% { transform: scale(0.5); opacity: 1; }
+      100% { transform: scale(2.8); opacity: 0; }
+    }
+
+    .gps-marker {
+      width: 18px; height: 18px;
+      background: var(--success); border: 3px solid white;
+      border-radius: 50%;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.9), 0 0 32px rgba(16, 185, 129, 0.5);
+    }
+
+    /* LEAFLET ÖZELLEŞTİRME */
+    .leaflet-control-zoom a {
+      background: var(--panel-bg-solid) !important;
+      color: var(--cyan) !important;
+      border: 1px solid var(--glass-border) !important;
+      backdrop-filter: blur(20px);
+      transition: all 0.2s;
+    }
+    .leaflet-control-zoom a:hover {
+      background: rgba(0, 217, 255, 0.15) !important;
+      color: #fff !important;
+      box-shadow: 0 0 14px var(--cyan-glow);
+    }
+    .leaflet-popup-content-wrapper {
+      background: var(--panel-bg-solid) !important;
+      color: var(--text-main) !important;
+      border: 1px solid var(--glass-border) !important;
+      border-radius: 10px !important;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8), 0 0 20px rgba(0,217,255,0.2) !important;
+    }
+    .leaflet-popup-content {
+      font-family: 'Share Tech Mono', monospace !important;
+      color: var(--cyan) !important;
+      letter-spacing: 1.5px;
+    }
+    .leaflet-popup-tip {
+      background: var(--panel-bg-solid) !important;
+      border: 1px solid var(--glass-border);
+    }
+
+    /* MOBİL UYUM */
+    @media (max-width: 1024px) {
+      .control-panel { width: 280px; padding: 18px; }
+      .results-container { width: 400px; }
+      .layer-switcher { bottom: 16px; padding: 4px; }
+      .layer-btn { min-width: 64px; padding: 8px 10px; }
+      .layer-btn span { font-size: 8.5px; }
+    }
+    @media (max-width: 768px) {
+      .control-panel { width: calc(100% - 32px); left: 16px; top: 16px; }
+      .results-container {
+        width: calc(100% - 32px); right: 16px;
+        top: auto; bottom: 120px;
+        max-height: 50vh;
+      }
+      .layer-switcher { max-width: calc(100% - 32px); overflow-x: auto; }
+      .layer-btn svg { width: 16px; height: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-orbs"></div>
+  <div class="grid-overlay"></div>
+  
+  <div id="map"></div>
+  
+  <div class="vignette"></div>
+  <div class="scanlines"></div>
+
+  <!-- SOL KONTROL PANELİ -->
+  <div class="control-panel">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>SPILX</h1>
+        <span>BÖLGE ARAŞTIRMA</span>
+      </div>
+    </div>
+    
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" id="search-input" placeholder="SEKTÖR ARA..." />
+    </div>
+
+    <div class="coord-box">
+      <div class="coord-row">
+        <span class="coord-label">ENLEM</span>
+        <span class="coord-val" id="lat-val">-</span>
+      </div>
+      <div class="coord-row">
+        <span class="coord-label">BOYLAM</span>
+        <span class="coord-val" id="lng-val">-</span>
+      </div>
+    </div>
+
+    <div class="btn-group full">
+      <button class="btn-gps" id="gps-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+        </svg>
+        KONUMUMU BUL
+      </button>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn-secondary" id="fly-btn" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <circle cx="12" cy="12" r="6"></circle>
+          <circle cx="12" cy="12" r="2"></circle>
+        </svg>
+        ODAKLAN
+      </button>
+      <button class="btn-primary" id="ai-btn" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+        </svg>
+        ANALİZ ET
+      </button>
+    </div>
+
+    <!-- SPILX YER ALTI GÖRÜNTÜLEME BUTONU -->
+    <div class="btn-group full">
+      <button class="btn-spilx" id="spilx-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 3v18M3 12h18"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        SPILX YER ALTI GÖRÜNTÜLEME
+      </button>
+    </div>
+  </div>
+
+  <!-- ALT ORTA KATMAN SEÇİCİ -->
+  <div class="layer-switcher" id="layer-switcher">
+    <button class="layer-btn active" data-layer="surface">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M2 20l6-8 4 5 3-4 7 7"></path>
+        <circle cx="7" cy="7" r="2"></circle>
+      </svg>
+      <span>YÜZEY</span>
+    </button>
+    <button class="layer-btn" data-layer="satellite">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"></path>
+      </svg>
+      <span>UYDU</span>
+    </button>
+    <button class="layer-btn" data-layer="dark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+      </svg>
+      <span>KARANLIK</span>
+    </button>
+    <button class="layer-btn" data-layer="topo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M2 20l5-10 5 6 5-8 5 12"></path>
+      </svg>
+      <span>TOPO</span>
+    </button>
+    <button class="layer-btn" data-layer="streets">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+      </svg>
+      <span>SOKAK</span>
+    </button>
+    <button class="layer-btn" data-layer="hybrid">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+        <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
+      </svg>
+      <span>HİBRİT</span>
+    </button>
+  </div>
+
+  <!-- SAĞ PANEL -->
+  <div class="results-container" id="results-container">
+    
+    <div class="terminal-card" id="terminal">
+      <div class="log-line"><span class="log-time">[SYS]</span> Sorgu başlatıldı...</div>
+      <div id="terminal-logs"></div>
+      <div class="log-line"><span class="cursor"></span></div>
+    </div>
+
+    <div class="main-analysis-panel" id="main-panel">
+      <div class="panel-header">
+        <h2>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          Detaylı Rapor
+        </h2>
+        <button class="close-btn" id="close-main-panel">✕</button>
+      </div>
+      <div class="panel-body" id="analysis-content"></div>
+    </div>
+
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const GEMINI_API_KEY = "AQ.Ab8RN6IF3g4kUUtq2Wn9XcjzWdLOHrG1IFq4mG8UdeKdSNH9rA";
+    // Dahili veri kanalları (kullanıcıya asla isimleri gösterilmez)
+    const DATA_CHANNELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+
+    // ============ HARİTA KURULUMU ============
+    const map = L.map('map', { 
+      zoomControl: false, 
+      attributionControl: false,
+      preferCanvas: true
+    }).setView([39, 35], 6);
+
+    // ============ KATMAN TANIMLARI ============
+    const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+    
+    const LAYER_DEFS = {
+      surface: () => [
+        L.tileLayer(`${ESRI}/World_Physical_Map/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19 }),
+        L.tileLayer(`${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, opacity: 0.55 })
+      ],
+      satellite: () => [
+        L.tileLayer(`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19 })
+      ],
+      dark: () => [
+        L.tileLayer(`${ESRI}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16 }),
+        L.tileLayer(`${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, opacity: 0.85 })
+      ],
+      topo: () => [
+        L.tileLayer(`${ESRI}/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19 })
+      ],
+      streets: () => [
+        L.tileLayer(`${ESRI}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19 })
+      ],
+      hybrid: () => [
+        L.tileLayer(`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19 }),
+        L.tileLayer(`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, opacity: 0.9 })
+      ]
+    };
+
+    let activeLayers = [];
+
+    function setLayer(layerKey) {
+      // Eski katmanları temizle
+      activeLayers.forEach(l => map.removeLayer(l));
+      activeLayers = [];
+      // Yeni katmanları ekle
+      const layers = LAYER_DEFS[layerKey]();
+      layers.forEach(l => { l.addTo(map); activeLayers.push(l); });
+    }
+
+    // Varsayılan: surface
+    setLayer('surface');
+
+    // ============ KATMAN SEÇİCİ ETKİLEŞİMİ ============
+    document.querySelectorAll('.layer-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.layer-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        setLayer(btn.dataset.layer);
+      });
+    });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    // ============ STATE ============
+    let currentMarker = null;
+    let currentCoords = null;
+    let gpsMarker = null;
+    
+    const uiLat = document.getElementById('lat-val');
+    const uiLng = document.getElementById('lng-val');
+    const btnFly = document.getElementById('fly-btn');
+    const btnAI = document.getElementById('ai-btn');
+    const btnGPS = document.getElementById('gps-btn');
+    const btnSpilx = document.getElementById('spilx-btn');
+    const searchInput = document.getElementById('search-input');
+    
+    const terminal = document.getElementById('terminal');
+    const terminalLogs = document.getElementById('terminal-logs');
+    const mainPanel = document.getElementById('main-panel');
+    const analysisContent = document.getElementById('analysis-content');
+
+    document.getElementById('close-main-panel').onclick = () => mainPanel.classList.remove('active');
+
+    // ============ SPILX YER ALTI GÖRÜNTÜLEME SAYFASI ============
+    btnSpilx.addEventListener('click', () => {
+      window.open('https://bayramxpehvin-collab.github.io/spilx-final/', '_blank', 'noopener');
+    });
+
+    // ============ TERMINAL LOG ============
+    function log(message, type = 'info') {
+      const time = new Date().toLocaleTimeString('tr-TR', { hour12: false });
+      let colorClass = 'log-info';
+      if (type === 'error') colorClass = 'log-err';
+      if (type === 'warn') colorClass = 'log-warn';
+      if (type === 'success') colorClass = 'log-success';
+      
+      const logLine = document.createElement('div');
+      logLine.className = `log-line ${colorClass}`;
+      logLine.innerHTML = `<span class="log-time">[${time}]</span> ${message}`;
+      terminalLogs.appendChild(logLine);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    // ============ HARİTA TIKLAMA ============
+    map.on('click', function(e) {
+      const lat = e.latlng.lat;
+      const lng = e.latlng.lng;
+      currentCoords = { lat, lng };
+
+      uiLat.textContent = lat.toFixed(5);
+      uiLng.textContent = lng.toFixed(5);
+      
+      btnFly.disabled = false;
+      btnAI.disabled = false;
+
+      if (currentMarker) map.removeLayer(currentMarker);
+      
+      const customIcon = L.divIcon({
+        className: '',
+        html: '<div class="god-eye-marker"></div>',
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+      currentMarker = L.marker([lat, lng], { icon: customIcon }).addTo(map);
+    });
+
+    btnFly.onclick = () => {
+      if (currentCoords) map.flyTo([currentCoords.lat, currentCoords.lng], 16, { duration: 1.5 });
+    };
+
+    // ============ GPS ============
+    btnGPS.onclick = () => {
+      if (!navigator.geolocation) return alert("Tarayıcı konumu desteklemiyor.");
+      const originalHTML = btnGPS.innerHTML;
+      btnGPS.innerHTML = '<div class="spinner"></div> TARANIYOR...';
+      btnGPS.disabled = true;
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          map.flyTo([latitude, longitude], 17, { duration: 1.5 });
+          if (gpsMarker) map.removeLayer(gpsMarker);
+          const gpsIcon = L.divIcon({
+            className: '',
+            html: '<div class="gps-marker"></div>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9]
+          });
+          gpsMarker = L.marker([latitude, longitude], { icon: gpsIcon }).addTo(map).bindPopup("KONUMUNUZ").openPopup();
+          uiLat.textContent = latitude.toFixed(5);
+          uiLng.textContent = longitude.toFixed(5);
+          currentCoords = { lat: latitude, lng: longitude };
+          btnFly.disabled = false;
+          btnAI.disabled = false;
+          btnGPS.innerHTML = originalHTML;
+          btnGPS.disabled = false;
+        },
+        () => {
+          alert("Konum alınamadı.");
+          btnGPS.innerHTML = originalHTML;
+          btnGPS.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    };
+
+    // ============ ARAMA ============
+    searchInput.addEventListener('keydown', async (e) => {
+      if (e.key !== 'Enter') return;
+      const q = searchInput.value.trim();
+      if (!q) return;
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`,
+          { headers: { 'Accept-Language': 'tr' } }
+        );
+        const data = await res.json();
+        if (data.length > 0) map.flyTo([+data[0].lat, +data[0].lon], 12, { duration: 2 });
+      } catch (err) { console.error(err); }
+    });
+
+    // ============ ANALİZ ============
+    btnAI.onclick = async () => {
+      if (!currentCoords) return;
+      
+      mainPanel.classList.remove('active');
+      analysisContent.innerHTML = '';
+      terminalLogs.innerHTML = '';
+      terminal.classList.add('active');
+      btnAI.disabled = true;
+
+      log(`Sorgu Başlatıldı: Enlem ${currentCoords.lat.toFixed(4)}, Boylam ${currentCoords.lng.toFixed(4)}`, 'info');
+      log(`SPILX bölge tarama motoru devreye alındı...`, 'info');
+      log(`${DATA_CHANNELS.length} bağımsız veri kanalı senkronize ediliyor...`, 'info');
+
+      const prompt = `Koordinatlar: Enlem ${currentCoords.lat.toFixed(5)}, Boylam ${currentCoords.lng.toFixed(5)}. 
+      Burası hakkında ÇOK KAPSAMLI, DERİNLEMESİNE ve DESTANSI bir araştırma yap. Kesinlikle kısa yazma, paragraflar halinde detaylı anlat.
+      
+      Yanıtını aşağıdaki başlıkları kullanarak Markdown formatında ver. Her başlığın altına en az 2-3 paragraf veya detaylı maddeler yaz. Başka hiçbir giriş veya bitiş cümlesi ekleme.
+      
+      ### KONUM VE TARİH
+      (Bölgenin antik çağlardan günümüze kronolojik tarihi, hangi uygarlıklar yaşamış, dönem dönem detaylar, antik isimleri.)
+      
+      ### ANTİK YAŞAM VE KÜLTÜR
+      (Bölgede yaşamış insanların günlük yaşantısı, inançları, ekonomisi, ticaret yolları, sosyal hayatı hakkında detaylı bilgiler.)
+      
+      ### ARKEOLOJİK İPUÇLARI VE İHTİMALLER
+      (Bölgedeki potansiyel kalıntılar, definecilik ve arkeoloji açısından ihtimaller, henüz bulunamamış olabilecek yapılar, gömü gelenekleri.)
+      
+      ### COĞRAFYA VE JEOLOJİ
+      (Bölgenin toprak yapısı, arazi şartları, antik yerleşim için neden seçildiği, coğrafi avantajları.)`;
+
+      let success = false;
+      let rawText = "";
+
+      for (let i = 0; i < DATA_CHANNELS.length; i++) {
+        const channelCode = `K-${String(i + 1).padStart(2, '0')}`;
+        const currentModel = DATA_CHANNELS[i];
+
+        log(`Veri kanalı [${channelCode}] taranıyor...`, 'info');
+        log(`Sinyal senkronizasyonu kuruluyor...`, 'info');
+        
+        try {
+          const response = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            }
+          );
+
+          const data = await response.json();
+          
+          if (!response.ok) {
+            if (response.status === 503 || response.status === 429 || data.error?.status === 'UNAVAILABLE') {
+              log(`-> Kanal [${channelCode}] yoğun. Alternatif kanala geçiliyor...`, 'warn');
+              continue;
+            }
+            throw new Error('Kanal yanıt vermedi');
+          }
+          
+          if (data.candidates && data.candidates.length > 0) {
+            rawText = data.candidates[0].content.parts[0].text;
+            log(`-> Kanal [${channelCode}] yanıt verdi. Veri paketi alındı.`, 'success');
+            success = true;
+            break;
+          }
+        } catch (error) {
+          log(`-> Kanal [${channelCode}] yanıt vermedi. Yeniden yönlendiriliyor...`, 'error');
+        }
+      }
+
+      if (!success) {
+        log(`TÜM VERİ KANALLARI YANITSIZ. Lütfen tekrar deneyin.`, 'error');
+        setTimeout(() => terminal.classList.remove('active'), 3000);
+        btnAI.disabled = false;
+        return;
+      }
+
+      log(`Veri paketleri ayrıştırılıyor...`, 'info');
+      log(`Bölge profili oluşturuluyor...`, 'info');
+      
+      setTimeout(() => {
+        terminal.classList.remove('active');
+        renderAnalysis(rawText);
+        btnAI.disabled = false;
+      }, 1000);
+    };
+
+    // ============ MARKDOWN RENDER ============
+    function renderAnalysis(text) {
+      let html = text
+        .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/^\s*[\-\*]\s+(.*)/gm, '<li>$1</li>')
+        .replace(/\n\n/g, '</p><p>');
+      
+      html = html.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
+      
+      html = html.split('\n').map(line => {
+        if (line.trim() && !line.startsWith('<h3>') && !line.startsWith('<li>') && !line.startsWith('<ul>')) {
+          return `<p>${line}</p>`;
+        }
+        return line;
+      }).join('');
+
+      html = html
+        .replace(/<p><\/p>/g, '')
+        .replace(/<p>(<h3>)/g, '$1').replace(/(<\/h3>)<\/p>/g, '$1')
+        .replace(/<p>(<ul>)/g, '$1').replace(/(<\/ul>)<\/p>/g, '$1');
+
+      analysisContent.innerHTML = html;
+      mainPanel.classList.add('active');
+      analysisContent.scrollTop = 0;
+    }
+  </script>
+</body>
+</html>
