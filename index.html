@@ -6,26 +6,43 @@
   <title>SPILX • Bölge Araştırma</title>
   
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Space+Grotesk:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Space+Grotesk:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
   
   <style>
     :root {
-      --bg-dark: #01030a;
-      --bg-darker: #000105;
-      --panel-bg: rgba(4, 8, 20, 0.72);
-      --panel-bg-solid: rgba(4, 8, 20, 0.92);
-      --glass-border: rgba(0, 217, 255, 0.25);
-      --glass-border-bright: rgba(0, 217, 255, 0.65);
-      --text-main: #e8eef6;
-      --text-muted: #7a8ba0;
+      /* Antik obsidyen zemin */
+      --bg-obsidian: #050403;
+      --bg-stone: #0d0a07;
+      --bg-darker: #020101;
+      
+      /* Paneller */
+      --panel-bg: rgba(13, 10, 7, 0.78);
+      --panel-bg-solid: rgba(13, 10, 7, 0.94);
+      --glass-border: rgba(212, 165, 116, 0.28);
+      --glass-border-bright: rgba(212, 165, 116, 0.7);
+      
+      /* Antik altın */
+      --gold: #d4a574;
+      --gold-bright: #f0c674;
+      --gold-dim: #8b6914;
+      --gold-glow: rgba(212, 165, 116, 0.55);
+      --amber: #c9a227;
+      
+      /* Teknoloji camgöbeği */
       --cyan: #00d9ff;
       --cyan-glow: rgba(0, 217, 255, 0.55);
       --purple: #a855f7;
       --purple-glow: rgba(168, 85, 247, 0.5);
-      --pink: #ec4899;
-      --success: #10b981;
-      --danger: #ef4444;
-      --warning: #f59e0b;
+      
+      /* Metin */
+      --text-main: #e8dcc8;
+      --text-muted: #8a7d5f;
+      --text-dim: #5a4f3a;
+      
+      /* Durum */
+      --success: #7ac47a;
+      --danger: #d45a3a;
+      --warning: #e8a63a;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -33,27 +50,27 @@
     html, body {
       height: 100%;
       font-family: 'Space Grotesk', sans-serif;
-      background: var(--bg-dark);
+      background: var(--bg-obsidian);
       overflow: hidden;
       color: var(--text-main);
       -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* ============ ARKA PLAN EFEKTLERİ ============ */
+    /* ============ ANTİK-TEKNOLOJİK ARKA PLAN ============ */
     .bg-orbs {
       position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
     }
     .bg-orbs::before, .bg-orbs::after {
       content: ''; position: absolute; width: 700px; height: 700px;
-      border-radius: 50%; filter: blur(140px); opacity: 0.14;
+      border-radius: 50%; filter: blur(140px); opacity: 0.16;
     }
     .bg-orbs::before {
-      background: var(--cyan); top: -300px; left: -300px;
+      background: var(--gold); top: -300px; left: -300px;
       animation: orbMove 22s ease-in-out infinite;
     }
     .bg-orbs::after {
-      background: var(--purple); bottom: -300px; right: -300px;
+      background: var(--cyan); bottom: -300px; right: -300px;
       animation: orbMove 28s ease-in-out infinite reverse;
     }
     @keyframes orbMove {
@@ -61,11 +78,22 @@
       50% { transform: translate(140px, 100px) scale(1.15); }
     }
 
+    /* Piramit geometrik desen */
+    .pyramid-pattern {
+      position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: 0.55;
+      background-image:
+        linear-gradient(45deg, transparent 48%, rgba(212, 165, 116, 0.05) 49%, rgba(212, 165, 116, 0.05) 51%, transparent 52%),
+        linear-gradient(-45deg, transparent 48%, rgba(212, 165, 116, 0.05) 49%, rgba(212, 165, 116, 0.05) 51%, transparent 52%);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(ellipse at center, black 20%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse at center, black 20%, transparent 80%);
+    }
+
     .grid-overlay {
       position: fixed; inset: 0; pointer-events: none; z-index: 2;
       background-image:
-        linear-gradient(rgba(0, 217, 255, 0.035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 217, 255, 0.035) 1px, transparent 1px);
+        linear-gradient(rgba(0, 217, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 217, 255, 0.025) 1px, transparent 1px);
       background-size: 44px 44px;
       mask-image: radial-gradient(ellipse at center, black 30%, transparent 85%);
       -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 85%);
@@ -75,15 +103,15 @@
     #map {
       height: 100%; width: 100%; z-index: 1; background: #000;
       cursor: crosshair;
-      filter: saturate(115%) contrast(105%);
+      filter: saturate(115%) contrast(105%) sepia(5%);
     }
 
     .scanlines {
       position: fixed; inset: 0; pointer-events: none; z-index: 401;
       background: repeating-linear-gradient(
         0deg,
-        rgba(0, 0, 0, 0.12) 0px,
-        rgba(0, 0, 0, 0.12) 1px,
+        rgba(0, 0, 0, 0.14) 0px,
+        rgba(0, 0, 0, 0.14) 1px,
         transparent 1px,
         transparent 3px
       );
@@ -93,11 +121,11 @@
 
     .vignette {
       position: fixed; inset: 0; pointer-events: none; z-index: 400;
-      background: radial-gradient(ellipse at center, transparent 25%, rgba(1, 3, 10, 0.9) 100%);
-      box-shadow: inset 0 0 120px rgba(0, 217, 255, 0.08);
+      background: radial-gradient(ellipse at center, transparent 25%, rgba(5, 4, 3, 0.94) 100%);
+      box-shadow: inset 0 0 120px rgba(212, 165, 116, 0.08);
     }
 
-    /* ============ MOBİL MENÜ BUTONU & BACKDROP ============ */
+    /* ============ MOBİL MENÜ BUTONU ============ */
     .mobile-menu-btn {
       display: none;
       position: fixed;
@@ -107,12 +135,12 @@
       background: var(--panel-bg-solid);
       backdrop-filter: blur(20px) saturate(150%);
       -webkit-backdrop-filter: blur(20px) saturate(150%);
-      border: 1px solid var(--glass-border);
+      border: 1px solid var(--glass-border-bright);
       border-radius: 12px;
-      color: var(--cyan);
+      color: var(--gold);
       align-items: center; justify-content: center;
       cursor: pointer;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.6), 0 0 18px rgba(0,217,255,0.15);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6), 0 0 18px rgba(212,165,116,0.2);
     }
     .mobile-menu-btn svg { width: 22px; height: 22px; }
     .mobile-menu-btn:active { transform: scale(0.95); }
@@ -120,7 +148,7 @@
     .mobile-backdrop {
       display: none;
       position: fixed; inset: 0;
-      background: rgba(0, 5, 15, 0.55);
+      background: rgba(5, 4, 3, 0.65);
       z-index: 1140;
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
@@ -135,17 +163,17 @@
       background: var(--panel-bg-solid);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
-      border: 1px solid var(--glass-border);
+      border: 1px solid var(--glass-border-bright);
       padding: 9px 18px;
       border-radius: 999px;
       font-family: 'Share Tech Mono', monospace;
       font-size: 11px;
       letter-spacing: 1px;
-      color: var(--cyan);
+      color: var(--gold-bright);
       z-index: 1050;
       white-space: nowrap;
       pointer-events: none;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5), 0 0 18px rgba(0,217,255,0.2);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5), 0 0 18px rgba(212,165,116,0.25);
       animation: hintPulse 2.2s ease-in-out infinite;
     }
     @keyframes hintPulse {
@@ -165,20 +193,22 @@
       padding: 22px;
       color: var(--text-main);
       box-shadow:
-        0 20px 60px rgba(0, 0, 0, 0.85),
-        0 0 0 1px rgba(0, 217, 255, 0.05),
+        0 20px 60px rgba(0, 0, 0, 0.9),
+        0 0 0 1px rgba(212, 165, 116, 0.06),
         inset 0 1px 0 rgba(255, 255, 255, 0.06),
-        inset 0 0 30px rgba(0, 217, 255, 0.06);
+        inset 0 0 30px rgba(212, 165, 116, 0.06),
+        inset 0 0 60px rgba(0, 217, 255, 0.04);
       display: flex; flex-direction: column; gap: 16px;
       animation: panelIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    /* Köşe braketleri */
+    /* Köşe braketleri - çift renk: altın + camgöbeği */
     .control-panel::before, .control-panel::after,
     .main-analysis-panel::before, .main-analysis-panel::after {
       content: ''; position: absolute; width: 14px; height: 14px;
-      border: 1.5px solid var(--cyan);
+      border: 1.5px solid var(--gold);
       pointer-events: none;
+      filter: drop-shadow(0 0 4px var(--gold-glow));
     }
     .control-panel::before { top: -1px; left: -1px; border-right: none; border-bottom: none; border-top-left-radius: 18px; }
     .control-panel::after { bottom: -1px; right: -1px; border-left: none; border-top: none; border-bottom-right-radius: 18px; }
@@ -194,56 +224,76 @@
     .brand {
       display: flex; align-items: center; gap: 12px;
       padding-bottom: 14px;
-      border-bottom: 1px solid rgba(0, 217, 255, 0.12);
+      border-bottom: 1px solid rgba(212, 165, 116, 0.18);
+      position: relative;
+    }
+    .brand::after {
+      content: '';
+      position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), var(--cyan), transparent);
+      opacity: 0.6;
     }
     .brand-icon {
-      width: 42px; height: 42px; flex-shrink: 0;
+      width: 44px; height: 44px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
       position: relative;
-      color: var(--cyan);
+      color: var(--gold-bright);
     }
     .brand-icon svg {
-      width: 34px; height: 34px;
-      filter: drop-shadow(0 0 8px var(--cyan-glow));
+      width: 36px; height: 36px;
+      filter: drop-shadow(0 0 10px var(--gold-glow));
       animation: eyePulse 3s ease-in-out infinite;
     }
     .brand-icon::before {
       content: ''; position: absolute; inset: 0;
-      border: 1px solid rgba(0, 217, 255, 0.4);
+      border: 1px solid rgba(212, 165, 116, 0.5);
       border-radius: 50%;
       animation: ringPulse 2.5s ease-out infinite;
     }
+    .brand-icon::after {
+      content: ''; position: absolute; inset: -4px;
+      border: 1px dashed rgba(0, 217, 255, 0.35);
+      border-radius: 50%;
+      animation: ringSpin 8s linear infinite;
+    }
     @keyframes eyePulse {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.7; transform: scale(0.92); }
+      50% { opacity: 0.75; transform: scale(0.94); }
     }
     @keyframes ringPulse {
       0% { transform: scale(1); opacity: 0.8; }
       100% { transform: scale(1.7); opacity: 0; }
     }
+    @keyframes ringSpin {
+      to { transform: rotate(360deg); }
+    }
 
     .brand-text { flex: 1; }
     .brand-text h1 {
-      font-family: 'Orbitron', monospace;
-      font-size: 17px; font-weight: 800;
-      color: #fff;
-      letter-spacing: 3px;
+      font-family: 'Cinzel', 'Orbitron', serif;
+      font-size: 19px; font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 4px;
       line-height: 1;
-      text-shadow: 0 0 14px var(--cyan-glow);
+      text-shadow: 
+        0 0 14px var(--gold-glow),
+        0 0 24px rgba(212, 165, 116, 0.3),
+        0 0 2px rgba(0, 217, 255, 0.6);
     }
     .brand-text span {
       font-family: 'Share Tech Mono', monospace;
       font-size: 9.5px; color: var(--cyan);
       letter-spacing: 2.5px;
-      opacity: 0.75;
+      opacity: 0.85;
+      text-shadow: 0 0 8px var(--cyan-glow);
     }
 
     .panel-close {
       display: none;
-      background: rgba(239, 68, 68, 0.1);
-      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: rgba(212, 90, 58, 0.15);
+      border: 1px solid rgba(212, 90, 58, 0.4);
       color: var(--danger);
-      width: 32px; height: 32px;
+      width: 34px; height: 34px;
       border-radius: 8px;
       cursor: pointer;
       align-items: center; justify-content: center;
@@ -257,10 +307,10 @@
     .search-box input {
       width: 100%;
       padding: 13px 16px 13px 42px;
-      background: rgba(0, 0, 0, 0.55);
-      border: 1px solid rgba(0, 217, 255, 0.25);
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(212, 165, 116, 0.3);
       border-radius: 10px;
-      color: var(--cyan);
+      color: var(--gold-bright);
       font-family: 'Share Tech Mono', monospace;
       font-size: 13px;
       letter-spacing: 1px;
@@ -268,31 +318,32 @@
     }
     .search-box input:focus {
       outline: none;
-      border-color: var(--cyan);
-      box-shadow: 0 0 18px var(--cyan-glow), inset 0 0 12px rgba(0, 217, 255, 0.08);
-      background: rgba(0, 10, 20, 0.7);
+      border-color: var(--gold);
+      box-shadow: 0 0 18px var(--gold-glow), inset 0 0 12px rgba(212, 165, 116, 0.1);
+      background: rgba(13, 10, 7, 0.85);
     }
-    .search-box input::placeholder { color: rgba(0, 217, 255, 0.4); letter-spacing: 1.5px; }
+    .search-box input::placeholder { color: rgba(212, 165, 116, 0.45); letter-spacing: 1.5px; }
     .search-box .search-icon {
       position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
-      color: var(--cyan); width: 17px; height: 17px;
+      color: var(--gold); width: 17px; height: 17px;
       pointer-events: none;
+      filter: drop-shadow(0 0 4px var(--gold-glow));
     }
 
     /* ============ KOORDİNAT KUTUSU ============ */
     .coord-box {
-      background: linear-gradient(135deg, rgba(0, 217, 255, 0.06), rgba(0, 0, 0, 0.5));
-      border: 1px solid rgba(0, 217, 255, 0.2);
+      background: linear-gradient(135deg, rgba(212, 165, 116, 0.08), rgba(0, 0, 0, 0.55));
+      border: 1px solid rgba(212, 165, 116, 0.25);
       border-radius: 10px;
       padding: 13px 15px;
       display: flex; flex-direction: column; gap: 10px;
-      border-left: 3px solid var(--cyan);
+      border-left: 3px solid var(--gold);
       position: relative;
       overflow: hidden;
     }
     .coord-box::after {
       content: ''; position: absolute; inset: 0;
-      background: linear-gradient(90deg, transparent, rgba(0, 217, 255, 0.08), transparent);
+      background: linear-gradient(90deg, transparent, rgba(0, 217, 255, 0.1), transparent);
       transform: translateX(-100%);
       animation: coordShine 4s ease-in-out infinite;
     }
@@ -308,8 +359,8 @@
     }
     .coord-val {
       font-family: 'Share Tech Mono', monospace;
-      color: var(--cyan); font-weight: 600; font-size: 14px;
-      text-shadow: 0 0 8px var(--cyan-glow);
+      color: var(--gold-bright); font-weight: 600; font-size: 14px;
+      text-shadow: 0 0 8px var(--gold-glow);
     }
 
     /* ============ BUTONLAR ============ */
@@ -330,48 +381,50 @@
       text-align: center;
     }
     button svg { width: 15px; height: 15px; flex-shrink: 0; }
-    button:disabled { opacity: 0.3; cursor: not-allowed; filter: grayscale(100%); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; filter: grayscale(100%); }
     
     .btn-primary {
-      background: linear-gradient(135deg, rgba(0, 217, 255, 0.12), rgba(0, 217, 255, 0.05));
-      color: var(--cyan);
-      border-color: rgba(0, 217, 255, 0.45);
+      background: linear-gradient(135deg, rgba(212, 165, 116, 0.18), rgba(212, 165, 116, 0.06));
+      color: var(--gold-bright);
+      border-color: rgba(212, 165, 116, 0.5);
     }
     .btn-primary:hover:not(:disabled) {
-      background: var(--cyan); color: #001018;
-      box-shadow: 0 0 24px var(--cyan-glow), 0 0 40px rgba(0, 217, 255, 0.3);
+      background: linear-gradient(135deg, var(--gold), var(--amber)); 
+      color: #1a0f05;
+      box-shadow: 0 0 24px var(--gold-glow), 0 0 40px rgba(212, 165, 116, 0.35);
       transform: translateY(-1px);
     }
     
     .btn-secondary {
-      background: rgba(255, 255, 255, 0.03);
-      color: var(--text-main);
-      border-color: rgba(255, 255, 255, 0.1);
+      background: rgba(0, 217, 255, 0.05);
+      color: var(--cyan);
+      border-color: rgba(0, 217, 255, 0.35);
     }
     .btn-secondary:hover:not(:disabled) {
-      background: rgba(0, 217, 255, 0.08);
+      background: rgba(0, 217, 255, 0.15);
       border-color: var(--cyan);
-      color: var(--cyan);
+      color: #fff;
+      box-shadow: 0 0 20px var(--cyan-glow);
       transform: translateY(-1px);
     }
 
     .btn-gps {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(16, 185, 129, 0.05));
+      background: linear-gradient(135deg, rgba(122, 196, 122, 0.16), rgba(122, 196, 122, 0.05));
       color: var(--success);
-      border-color: rgba(16, 185, 129, 0.5);
+      border-color: rgba(122, 196, 122, 0.5);
     }
     .btn-gps:hover:not(:disabled) {
-      background: var(--success); color: #001008;
-      box-shadow: 0 0 24px rgba(16, 185, 129, 0.55);
+      background: var(--success); color: #051008;
+      box-shadow: 0 0 24px rgba(122, 196, 122, 0.6);
       transform: translateY(-1px);
     }
 
     /* ============ SPILX YER ALTI BUTONU ============ */
     .btn-spilx {
-      background: linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(168, 85, 247, 0.05));
-      color: #c084fc;
-      border-color: rgba(168, 85, 247, 0.55);
-      text-shadow: 0 0 10px rgba(168, 85, 247, 0.6);
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(168, 85, 247, 0.06));
+      color: #d8b4fe;
+      border-color: rgba(168, 85, 247, 0.6);
+      text-shadow: 0 0 10px rgba(168, 85, 247, 0.7);
       animation: spilxPulse 2.6s ease-in-out infinite;
     }
     .btn-spilx svg { filter: drop-shadow(0 0 6px var(--purple-glow)); }
@@ -379,12 +432,12 @@
       background: linear-gradient(135deg, #a855f7, #7c3aed);
       color: #fff;
       border-color: #c084fc;
-      box-shadow: 0 0 26px var(--purple-glow), 0 0 48px rgba(168, 85, 247, 0.35);
+      box-shadow: 0 0 26px var(--purple-glow), 0 0 48px rgba(168, 85, 247, 0.4);
       transform: translateY(-1px);
     }
     @keyframes spilxPulse {
       0%, 100% { box-shadow: 0 0 0 rgba(168, 85, 247, 0); }
-      50% { box-shadow: 0 0 18px rgba(168, 85, 247, 0.35); }
+      50% { box-shadow: 0 0 18px rgba(168, 85, 247, 0.4); }
     }
 
     /* ============ KATMAN SEÇİCİ ============ */
@@ -401,8 +454,9 @@
       border-radius: 16px;
       box-shadow:
         0 20px 60px rgba(0, 0, 0, 0.9),
-        0 0 0 1px rgba(0, 217, 255, 0.05),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        0 0 0 1px rgba(212, 165, 116, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 0 30px rgba(0, 217, 255, 0.08);
       animation: layerIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
     }
     @keyframes layerIn {
@@ -427,17 +481,17 @@
       font-size: 9.5px; letter-spacing: 1.5px; font-weight: 600;
     }
     .layer-btn:hover {
-      color: var(--cyan);
-      background: rgba(0, 217, 255, 0.06);
+      color: var(--gold-bright);
+      background: rgba(212, 165, 116, 0.08);
     }
     .layer-btn:hover svg { transform: scale(1.15); }
     .layer-btn.active {
-      color: var(--cyan);
-      background: linear-gradient(135deg, rgba(0, 217, 255, 0.18), rgba(0, 217, 255, 0.04));
-      border-color: rgba(0, 217, 255, 0.45);
-      box-shadow: 0 0 18px rgba(0, 217, 255, 0.25), inset 0 0 12px rgba(0, 217, 255, 0.08);
+      color: var(--gold-bright);
+      background: linear-gradient(135deg, rgba(212, 165, 116, 0.2), rgba(212, 165, 116, 0.05));
+      border-color: rgba(212, 165, 116, 0.55);
+      box-shadow: 0 0 18px rgba(212, 165, 116, 0.3), inset 0 0 12px rgba(212, 165, 116, 0.1);
     }
-    .layer-btn.active svg { filter: drop-shadow(0 0 6px var(--cyan-glow)); }
+    .layer-btn.active svg { filter: drop-shadow(0 0 6px var(--gold-glow)); }
 
     /* ============ SONUÇ PANELİ ============ */
     .results-container {
@@ -449,34 +503,39 @@
     /* TERMINAL */
     .terminal-card {
       display: none;
-      background: rgba(0, 4, 10, 0.96);
-      border: 1px solid var(--cyan);
+      background: rgba(3, 2, 1, 0.97);
+      border: 1px solid var(--gold);
       border-radius: 14px; padding: 20px;
-      box-shadow: 0 0 30px rgba(0, 217, 255, 0.25), inset 0 0 20px rgba(0, 217, 255, 0.04);
+      box-shadow: 
+        0 0 30px rgba(212, 165, 116, 0.3), 
+        inset 0 0 20px rgba(212, 165, 116, 0.05),
+        0 0 60px rgba(0, 217, 255, 0.08);
       font-family: 'Share Tech Mono', monospace;
       color: var(--success); font-size: 12.5px; line-height: 1.65;
       position: relative;
+      max-height: 50vh;
+      overflow-y: auto;
     }
     .terminal-card.active { display: block; animation: fadeIn 0.35s ease; }
     .terminal-card::before {
       content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      background: linear-gradient(90deg, transparent, var(--gold), var(--cyan), var(--gold), transparent);
       animation: scanTop 2.5s linear infinite;
     }
     @keyframes scanTop {
       0% { transform: translateX(-100%); }
       100% { transform: translateX(100%); }
     }
-    .log-line { margin-bottom: 5px; word-break: break-all; }
+    .log-line { margin-bottom: 5px; word-break: break-word; }
     .log-time { color: var(--text-muted); margin-right: 8px; }
     .log-err { color: var(--danger); }
     .log-warn { color: var(--warning); }
     .log-info { color: var(--cyan); }
     .log-success { color: var(--success); }
     .cursor {
-      display: inline-block; width: 8px; height: 13px; background: var(--cyan);
+      display: inline-block; width: 8px; height: 13px; background: var(--gold-bright);
       animation: blink 1s step-end infinite; vertical-align: middle; margin-left: 4px;
-      box-shadow: 0 0 8px var(--cyan-glow);
+      box-shadow: 0 0 8px var(--gold-glow);
     }
 
     /* ANA ANALİZ PANELİ */
@@ -489,9 +548,10 @@
       border-radius: 18px;
       color: var(--text-main);
       box-shadow:
-        0 20px 60px rgba(0, 0, 0, 0.9),
+        0 20px 60px rgba(0, 0, 0, 0.95),
         inset 0 1px 0 rgba(255, 255, 255, 0.06),
-        inset 0 0 40px rgba(0, 217, 255, 0.04);
+        inset 0 0 40px rgba(212, 165, 116, 0.06),
+        0 0 80px rgba(0, 217, 255, 0.08);
       flex-direction: column; overflow: hidden;
       max-height: calc(100vh - 48px);
       position: relative;
@@ -501,20 +561,23 @@
     .panel-header {
       display: flex; align-items: center; justify-content: space-between;
       padding: 18px 22px;
-      border-bottom: 1px solid rgba(0, 217, 255, 0.15);
-      background: linear-gradient(180deg, rgba(0, 217, 255, 0.08), transparent);
+      border-bottom: 1px solid rgba(212, 165, 116, 0.2);
+      background: linear-gradient(180deg, rgba(212, 165, 116, 0.12), transparent);
       flex-shrink: 0;
+      position: sticky; top: 0; z-index: 5;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
     }
     .panel-header h2 {
-      font-family: 'Orbitron', monospace;
-      font-size: 15px; color: var(--cyan);
+      font-family: 'Cinzel', 'Orbitron', serif;
+      font-size: 16px; color: var(--gold-bright);
       display: flex; align-items: center; gap: 10px;
-      text-transform: uppercase; letter-spacing: 2px; font-weight: 700;
-      text-shadow: 0 0 14px var(--cyan-glow);
+      text-transform: uppercase; letter-spacing: 2.5px; font-weight: 700;
+      text-shadow: 0 0 14px var(--gold-glow), 0 0 2px rgba(0, 217, 255, 0.4);
     }
     .close-btn {
-      background: rgba(239, 68, 68, 0.1);
-      border: 1px solid rgba(239, 68, 68, 0.3);
+      background: rgba(212, 90, 58, 0.12);
+      border: 1px solid rgba(212, 90, 58, 0.35);
       color: var(--danger); font-size: 18px; line-height: 1;
       cursor: pointer; transition: all 0.2s; padding: 5px 10px;
       border-radius: 8px; font-family: inherit;
@@ -523,51 +586,115 @@
     }
     .close-btn:hover {
       background: var(--danger); color: #fff;
-      box-shadow: 0 0 16px rgba(239, 68, 68, 0.6);
+      box-shadow: 0 0 16px rgba(212, 90, 58, 0.7);
     }
 
     .panel-body {
       padding: 24px; overflow-y: auto;
-      font-size: 14.5px; line-height: 1.85; color: #cbd5e1;
+      font-size: 14.5px; line-height: 1.85; color: #d8cfbd;
       -webkit-overflow-scrolling: touch;
+      counter-reset: section;
     }
     
     .panel-body::-webkit-scrollbar { width: 6px; }
     .panel-body::-webkit-scrollbar-track { background: transparent; }
     .panel-body::-webkit-scrollbar-thumb {
-      background: rgba(0, 217, 255, 0.4); border-radius: 10px;
+      background: rgba(212, 165, 116, 0.45); border-radius: 10px;
     }
-    .panel-body::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+    .panel-body::-webkit-scrollbar-thumb:hover { background: var(--gold); }
 
+    /* Rapor başlıkları - Roma rakamlarıyla */
     .panel-body h3 {
-      color: var(--cyan); font-family: 'Orbitron', monospace;
-      font-size: 13.5px; margin-top: 26px; margin-bottom: 14px;
-      padding-bottom: 10px;
-      border-bottom: 1px dashed rgba(0, 217, 255, 0.3);
-      letter-spacing: 1.5px; font-weight: 700;
-      display: flex; align-items: center; gap: 8px;
+      color: var(--gold-bright); 
+      font-family: 'Cinzel', 'Orbitron', serif;
+      font-size: 15px; margin-top: 30px; margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px dashed rgba(212, 165, 116, 0.4);
+      letter-spacing: 2px; font-weight: 700;
+      display: flex; align-items: center; gap: 12px;
+      counter-increment: section;
+      text-shadow: 0 0 10px var(--gold-glow);
+      position: relative;
     }
     .panel-body h3::before {
-      content: '◆'; color: var(--cyan); font-size: 10px;
-      filter: drop-shadow(0 0 6px var(--cyan-glow));
+      content: counter(section, upper-roman);
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 32px; height: 32px;
+      background: linear-gradient(135deg, rgba(212, 165, 116, 0.25), rgba(212, 165, 116, 0.08));
+      border: 1px solid var(--gold);
+      border-radius: 6px;
+      font-family: 'Cinzel', serif;
+      font-size: 13px; font-weight: 700;
+      color: var(--gold-bright);
+      box-shadow: 0 0 12px rgba(212, 165, 116, 0.35), inset 0 0 8px rgba(0, 217, 255, 0.15);
+      text-shadow: 0 0 8px var(--gold-glow);
+      flex-shrink: 0;
     }
     .panel-body h3:first-child { margin-top: 0; }
     .panel-body p { margin-bottom: 16px; text-align: justify; }
-    .panel-body ul { padding-left: 22px; margin-bottom: 16px; list-style: none; }
+    .panel-body ul { padding-left: 0; margin-bottom: 16px; list-style: none; }
     .panel-body li {
-      margin-bottom: 10px; padding-left: 12px; position: relative;
+      margin-bottom: 12px; padding-left: 26px; position: relative;
+      padding-top: 2px;
     }
     .panel-body li::before {
-      content: '▸'; color: var(--cyan); position: absolute; left: 0;
-      text-shadow: 0 0 6px var(--cyan-glow);
+      content: '◈'; color: var(--gold);
+      position: absolute; left: 4px; top: 0;
+      font-size: 12px;
+      text-shadow: 0 0 8px var(--gold-glow);
     }
-    .panel-body strong { color: #fff; font-weight: 600; }
+    .panel-body strong { 
+      color: var(--gold-bright); 
+      font-weight: 600;
+      text-shadow: 0 0 6px rgba(212, 165, 116, 0.35);
+    }
+    .panel-body em {
+      color: var(--cyan);
+      font-style: italic;
+      text-shadow: 0 0 6px rgba(0, 217, 255, 0.35);
+    }
+
+    /* Hata paneli */
+    .error-banner {
+      background: linear-gradient(135deg, rgba(212, 90, 58, 0.2), rgba(212, 90, 58, 0.05));
+      border: 1px solid rgba(212, 90, 58, 0.5);
+      border-left: 4px solid var(--danger);
+      padding: 16px 18px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      color: #f0d8c8;
+    }
+    .error-banner h4 {
+      color: var(--danger);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+    .error-banner p {
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 8px;
+      text-align: left;
+    }
+    .error-banner code {
+      display: block;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--warning);
+      word-break: break-all;
+      margin-top: 8px;
+    }
 
     /* SPINNER */
     .spinner {
       width: 16px; height: 16px;
-      border: 2px solid rgba(0, 217, 255, 0.3);
-      border-top-color: var(--cyan);
+      border: 2px solid rgba(212, 165, 116, 0.3);
+      border-top-color: var(--gold-bright);
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
@@ -582,19 +709,23 @@
 
     /* İŞARETÇİLER */
     .god-eye-marker {
-      width: 34px; height: 34px; position: relative;
+      width: 36px; height: 36px; position: relative;
       display: flex; align-items: center; justify-content: center;
     }
     .god-eye-marker::before {
       content: ''; position: absolute; width: 100%; height: 100%;
-      border: 2px solid var(--cyan); border-radius: 50%;
+      border: 2px solid var(--gold-bright); border-radius: 50%;
       animation: radarScan 2s infinite cubic-bezier(0.1, 0.8, 0.3, 1);
-      box-shadow: 0 0 12px var(--cyan-glow);
+      box-shadow: 0 0 14px var(--gold-glow), 0 0 28px rgba(212, 165, 116, 0.3);
     }
     .god-eye-marker::after {
-      content: ''; width: 8px; height: 8px; background: #fff;
+      content: ''; width: 10px; height: 10px; background: var(--cyan);
       border-radius: 50%;
-      box-shadow: 0 0 12px var(--cyan), 0 0 24px var(--cyan), 0 0 36px var(--cyan);
+      box-shadow: 
+        0 0 8px var(--cyan), 
+        0 0 16px var(--cyan), 
+        0 0 24px var(--cyan),
+        0 0 2px #fff;
     }
     @keyframes radarScan {
       0% { transform: scale(0.5); opacity: 1; }
@@ -602,41 +733,44 @@
     }
 
     .gps-marker {
-      width: 18px; height: 18px;
-      background: var(--success); border: 3px solid white;
+      width: 20px; height: 20px;
+      background: var(--success); border: 3px solid var(--gold-bright);
       border-radius: 50%;
-      box-shadow: 0 0 18px rgba(16, 185, 129, 0.9), 0 0 32px rgba(16, 185, 129, 0.5);
+      box-shadow: 
+        0 0 18px rgba(122, 196, 122, 0.9), 
+        0 0 32px rgba(122, 196, 122, 0.5),
+        0 0 8px var(--gold-glow);
     }
 
     /* LEAFLET ÖZELLEŞTİRME */
     .leaflet-control-zoom a {
       background: var(--panel-bg-solid) !important;
-      color: var(--cyan) !important;
+      color: var(--gold-bright) !important;
       border: 1px solid var(--glass-border) !important;
       backdrop-filter: blur(20px);
       transition: all 0.2s;
     }
     .leaflet-control-zoom a:hover {
-      background: rgba(0, 217, 255, 0.15) !important;
+      background: rgba(212, 165, 116, 0.2) !important;
       color: #fff !important;
-      box-shadow: 0 0 14px var(--cyan-glow);
+      box-shadow: 0 0 14px var(--gold-glow);
     }
     .leaflet-popup-content-wrapper {
       background: var(--panel-bg-solid) !important;
       color: var(--text-main) !important;
-      border: 1px solid var(--glass-border) !important;
+      border: 1px solid var(--glass-border-bright) !important;
       border-radius: 10px !important;
       backdrop-filter: blur(20px);
-      box-shadow: 0 10px 30px rgba(0,0,0,0.8), 0 0 20px rgba(0,217,255,0.2) !important;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.9), 0 0 20px rgba(212,165,116,0.3) !important;
     }
     .leaflet-popup-content {
       font-family: 'Share Tech Mono', monospace !important;
-      color: var(--cyan) !important;
+      color: var(--gold-bright) !important;
       letter-spacing: 1.5px;
     }
     .leaflet-popup-tip {
       background: var(--panel-bg-solid) !important;
-      border: 1px solid var(--glass-border);
+      border: 1px solid var(--glass-border-bright);
     }
 
     /* ============ TABLET UYUM ============ */
@@ -648,13 +782,12 @@
       .layer-btn span { font-size: 8.5px; }
     }
 
-    /* ============ MOBİL UYUM (KRİTİK) ============ */
+    /* ============ MOBİL UYUM ============ */
     @media (max-width: 768px) {
       .mobile-menu-btn { display: flex; }
       .mobile-hint { display: block; }
       .mobile-hint.hidden { display: none; }
 
-      /* Kontrol paneli → soldan çekmece */
       .control-panel {
         position: fixed;
         top: 0;
@@ -672,12 +805,11 @@
         animation: none;
         transform: translateX(-110%);
         transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-        box-shadow: 12px 0 40px rgba(0,0,0,0.85);
+        box-shadow: 12px 0 40px rgba(0,0,0,0.9);
       }
       .control-panel.open { transform: translateX(0); }
       .panel-close { display: flex; }
 
-      /* Katman seçici → kompakt, yatay kaydırmalı */
       .layer-switcher {
         bottom: 12px;
         max-width: calc(100vw - 20px);
@@ -697,7 +829,6 @@
       .layer-btn svg { width: 16px; height: 16px; }
       .layer-btn span { font-size: 8px; letter-spacing: 0.5px; }
 
-      /* Sonuç paneli → alt sayfa (bottom sheet) */
       .results-container {
         position: fixed;
         top: auto;
@@ -705,7 +836,7 @@
         left: 0;
         right: 0;
         width: 100%;
-        max-height: 62vh;
+        max-height: 68vh;
         gap: 0;
         border-radius: 18px 18px 0 0;
         z-index: 1100;
@@ -713,28 +844,59 @@
       .terminal-card,
       .main-analysis-panel {
         border-radius: 18px 18px 0 0;
-        max-height: 62vh;
+        max-height: 68vh;
         padding-bottom: max(20px, env(safe-area-inset-bottom) + 20px);
+      }
+      .terminal-card {
+        max-height: 40vh;
       }
       .panel-header {
         padding: 14px 16px;
         border-radius: 18px 18px 0 0;
       }
-      .panel-header h2 { font-size: 13px; letter-spacing: 1.5px; }
-      .panel-body { padding: 16px; font-size: 13.5px; }
-      .panel-body h3 { font-size: 12.5px; }
+      .panel-header h2 { font-size: 13px; letter-spacing: 1.5px; gap: 8px; }
+      .panel-body { 
+        padding: 18px 16px; 
+        font-size: 14px; 
+        line-height: 1.75;
+      }
+      /* Rapor başlıkları - mobilde daha büyük */
+      .panel-body h3 { 
+        font-size: 14px; 
+        margin-top: 26px;
+        margin-bottom: 14px;
+        gap: 10px;
+        letter-spacing: 1.5px;
+      }
+      .panel-body h3::before {
+        min-width: 28px; height: 28px;
+        font-size: 11px;
+      }
+      .panel-body p { 
+        font-size: 14px;
+        text-align: left;
+        margin-bottom: 14px;
+      }
+      .panel-body li {
+        font-size: 14px;
+        margin-bottom: 10px;
+        padding-left: 24px;
+      }
+      .panel-body strong { font-size: 14.5px; }
     }
 
-    /* Küçük mobil */
     @media (max-width: 380px) {
       .control-panel { width: 92vw; }
-      .brand-text h1 { font-size: 15px; letter-spacing: 2px; }
+      .brand-text h1 { font-size: 16px; letter-spacing: 2.5px; }
+      .panel-body { font-size: 13.5px; }
+      .panel-body h3 { font-size: 13px; }
     }
   </style>
 </head>
 <body>
 
   <div class="bg-orbs"></div>
+  <div class="pyramid-pattern"></div>
   <div class="grid-overlay"></div>
   
   <div id="map"></div>
@@ -742,7 +904,7 @@
   <div class="vignette"></div>
   <div class="scanlines"></div>
 
-  <!-- MOBİL MENÜ BUTONU & BACKDROP & HINT -->
+  <!-- MOBİL MENÜ BUTONU -->
   <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menü">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -902,9 +1064,19 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
+    // ============ API YAPILANDIRMASI ============
     const GEMINI_API_KEY = "AQ.Ab8RN6IF3g4kUUtq2Wn9XcjzWdLOHrG1IFq4mG8UdeKdSNH9rA";
-    // Dahili veri kanalları (kullanıcıya asla isimleri gösterilmez)
-    const DATA_CHANNELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+    
+    // ✅ GERÇEK GEMINI MODELLERİ (2025 itibarıyla mevcut olanlar)
+    // Eski kodda "gemini-3.8-flash" gibi olmayan modeller vardı → 404 hatası
+    const MODELS = [
+      "gemini-2.5-flash",
+      "gemini-2.0-flash",
+      "gemini-1.5-flash"
+    ];
+    
+    // Mobil ağlarda yavaş yanıt için zaman aşımı
+    const API_TIMEOUT_MS = 25000;
 
     // ============ HARİTA KURULUMU ============
     const map = L.map('map', { 
@@ -1004,16 +1176,13 @@
     }
 
     mobileMenuBtn.addEventListener('click', () => {
-      if (controlPanel.classList.contains('open')) {
-        closeMobilePanel();
-      } else {
-        openMobilePanel();
-      }
+      if (controlPanel.classList.contains('open')) closeMobilePanel();
+      else openMobilePanel();
     });
     mobileBackdrop.addEventListener('click', closeMobilePanel);
     panelCloseBtn.addEventListener('click', closeMobilePanel);
 
-    // ============ SPILX YER ALTI GÖRÜNTÜLEME SAYFASI ============
+    // ============ SPILX YER ALTI GÖRÜNTÜLEME ============
     btnSpilx.addEventListener('click', () => {
       closeMobilePanel();
       window.open('https://bayramxpehvin-collab.github.io/spilx-final/', '_blank', 'noopener');
@@ -1051,15 +1220,12 @@
       const customIcon = L.divIcon({
         className: '',
         html: '<div class="god-eye-marker"></div>',
-        iconSize: [34, 34],
-        iconAnchor: [17, 17]
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
       });
       currentMarker = L.marker([lat, lng], { icon: customIcon }).addTo(map);
 
-      // Mobil ipucunu gizle
       if (mobileHint) mobileHint.classList.add('hidden');
-
-      // Mobilde paneli otomatik kapat
       closeMobilePanel();
     });
 
@@ -1084,8 +1250,8 @@
           const gpsIcon = L.divIcon({
             className: '',
             html: '<div class="gps-marker"></div>',
-            iconSize: [18, 18],
-            iconAnchor: [9, 9]
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
           });
           gpsMarker = L.marker([latitude, longitude], { icon: gpsIcon }).addTo(map).bindPopup("KONUMUNUZ").openPopup();
           uiLat.textContent = latitude.toFixed(5);
@@ -1124,6 +1290,58 @@
       } catch (err) { console.error(err); }
     });
 
+    // ============ GEMINI API ÇAĞRISI (Timeout + Düzgün Hata) ============
+    async function callGemini(model, prompt, timeoutMs = API_TIMEOUT_MS) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json', 
+            'x-goog-api-key': GEMINI_API_KEY 
+          },
+          body: JSON.stringify({ 
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.9,
+              maxOutputTokens: 8192
+            }
+          }),
+          signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        
+        const data = await response.json();
+        
+        if (!response.ok) {
+          const errMsg = data.error?.message || `HTTP ${response.status}`;
+          const err = new Error(errMsg);
+          err.status = response.status;
+          err.apiStatus = data.error?.status;
+          throw err;
+        }
+        
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) {
+          throw new Error('Yanıt içeriği boş geldi');
+        }
+        
+        return text;
+      } catch (error) {
+        clearTimeout(timeoutId);
+        if (error.name === 'AbortError') {
+          const e = new Error('Zaman aşımı (' + (timeoutMs/1000) + 'sn)');
+          e.status = 408;
+          throw e;
+        }
+        throw error;
+      }
+    }
+
     // ============ ANALİZ ============
     btnAI.onclick = async () => {
       if (!currentCoords) return;
@@ -1138,7 +1356,7 @@
 
       log(`Sorgu Başlatıldı: Enlem ${currentCoords.lat.toFixed(4)}, Boylam ${currentCoords.lng.toFixed(4)}`, 'info');
       log(`SPILX bölge tarama motoru devreye alındı...`, 'info');
-      log(`${DATA_CHANNELS.length} bağımsız veri kanalı senkronize ediliyor...`, 'info');
+      log(`${MODELS.length} veri kanalı sırayla denenecek...`, 'info');
 
       const prompt = `Koordinatlar: Enlem ${currentCoords.lat.toFixed(5)}, Boylam ${currentCoords.lng.toFixed(5)}. 
       Burası hakkında ÇOK KAPSAMLI, DERİNLEMESİNE ve DESTANSI bir araştırma yap. Kesinlikle kısa yazma, paragraflar halinde detaylı anlat.
@@ -1159,48 +1377,57 @@
 
       let success = false;
       let rawText = "";
+      let lastError = "";
+      let lastErrorStatus = 0;
 
-      for (let i = 0; i < DATA_CHANNELS.length; i++) {
+      for (let i = 0; i < MODELS.length; i++) {
         const channelCode = `K-${String(i + 1).padStart(2, '0')}`;
-        const currentModel = DATA_CHANNELS[i];
+        const currentModel = MODELS[i];
 
         log(`Veri kanalı [${channelCode}] taranıyor...`, 'info');
-        log(`Sinyal senkronizasyonu kuruluyor...`, 'info');
         
         try {
-          const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-            }
-          );
-
-          const data = await response.json();
+          rawText = await callGemini(currentModel, prompt);
+          log(`-> Kanal [${channelCode}] yanıt verdi. Veri paketi alındı.`, 'success');
+          success = true;
+          break;
+        } catch (error) {
+          lastError = error.message || 'Bilinmeyen hata';
+          lastErrorStatus = error.status || 0;
           
-          if (!response.ok) {
-            if (response.status === 503 || response.status === 429 || data.error?.status === 'UNAVAILABLE') {
-              log(`-> Kanal [${channelCode}] yoğun. Alternatif kanala geçiliyor...`, 'warn');
-              continue;
-            }
-            throw new Error('Kanal yanıt vermedi');
-          }
+          log(`-> Kanal [${channelCode}] HATA: ${lastError}`, 'error');
           
-          if (data.candidates && data.candidates.length > 0) {
-            rawText = data.candidates[0].content.parts[0].text;
-            log(`-> Kanal [${channelCode}] yanıt verdi. Veri paketi alındı.`, 'success');
-            success = true;
+          // Kritik API hataları → diğer modelleri denemek anlamsız
+          if (lastErrorStatus === 401 || lastErrorStatus === 403) {
+            log(`API anahtarı geçersiz veya yetkisiz. Diğer kanallar atlanıyor.`, 'error');
             break;
           }
-        } catch (error) {
-          log(`-> Kanal [${channelCode}] yanıt vermedi. Yeniden yönlendiriliyor...`, 'error');
+          if (lastErrorStatus === 400 && lastError.includes('API key')) {
+            log(`API anahtar formatı hatalı. Diğer kanallar atlanıyor.`, 'error');
+            break;
+          }
+          // 404 → model yok, sonraki modeli dene
+          // 429/503 → yoğunluk, sonraki modeli dene
+          // 408 → zaman aşımı, sonraki modeli dene
+          if (lastErrorStatus === 404) {
+            log(`-> Model mevcut değil, sonraki kanala geçiliyor...`, 'warn');
+          } else if (lastErrorStatus === 429 || lastErrorStatus === 503) {
+            log(`-> Kanal yoğun, sonraki kanala geçiliyor...`, 'warn');
+          } else if (lastErrorStatus === 408) {
+            log(`-> Zaman aşımı, sonraki kanala geçiliyor...`, 'warn');
+          } else {
+            log(`-> Sonraki kanal deneniyor...`, 'warn');
+          }
         }
       }
 
       if (!success) {
-        log(`TÜM VERİ KANALLARI YANITSIZ. Lütfen tekrar deneyin.`, 'error');
-        setTimeout(() => terminal.classList.remove('active'), 3000);
+        log(`TÜM VERİ KANALLARI YANITSIZ.`, 'error');
+        log(`Son hata: ${lastError}`, 'error');
+        setTimeout(() => {
+          terminal.classList.remove('active');
+          renderError(lastError, lastErrorStatus);
+        }, 1500);
         btnAI.disabled = false;
         return;
       }
@@ -1212,26 +1439,69 @@
         terminal.classList.remove('active');
         renderAnalysis(rawText);
         btnAI.disabled = false;
-      }, 1000);
+      }, 800);
     };
+
+    // ============ HATA RENDER ============
+    function renderError(errorMsg, status) {
+      let hint = "";
+      if (status === 401 || status === 403) {
+        hint = "API anahtarı geçersiz veya yetkisiz görünüyor. Lütfen geçerli bir Gemini API anahtarı kullanın.";
+      } else if (status === 404) {
+        hint = "Model bulunamadı. API anahtarınızın Gemini API'sine erişimi olduğundan emin olun.";
+      } else if (status === 429) {
+        hint = "İstek limiti aşıldı. Bir süre bekleyip tekrar deneyin.";
+      } else if (status === 408) {
+        hint = "Bağlantı zaman aşımına uğradı. İnternet bağlantınızı kontrol edip tekrar deneyin.";
+      } else {
+        hint = "Bağlantı sırasında beklenmeyen bir hata oluştu.";
+      }
+      
+      analysisContent.innerHTML = `
+        <div class="error-banner">
+          <h4>⚠ Bağlantı Hatası</h4>
+          <p>${hint}</p>
+          <p>Detaylı hata bilgisi:</p>
+          <code>${errorMsg}</code>
+        </div>
+        <h3>Ne Yapabilirsiniz?</h3>
+        <ul>
+          <li>İnternet bağlantınızın aktif olduğundan emin olun</li>
+          <li>Sayfayı yenileyip tekrar deneyin</li>
+          <li>Farklı bir bölge seçip tekrar analiz edin</li>
+          <li>Hata devam ederse API anahtarınızı kontrol edin</li>
+        </ul>
+      `;
+      mainPanel.classList.add('active');
+    }
 
     // ============ MARKDOWN RENDER ============
     function renderAnalysis(text) {
+      // Markdown'u HTML'e çevir
       let html = text
         .replace(/^### (.*$)/gim, '<h3>$1</h3>')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
         .replace(/^\s*[\-\*]\s+(.*)/gm, '<li>$1</li>')
         .replace(/\n\n/g, '</p><p>');
       
+      // Liste gruplama
       html = html.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
       
+      // Satır bazlı düzenleme
       html = html.split('\n').map(line => {
-        if (line.trim() && !line.startsWith('<h3>') && !line.startsWith('<li>') && !line.startsWith('<ul>')) {
+        if (line.trim() && 
+            !line.startsWith('<h3>') && 
+            !line.startsWith('<li>') && 
+            !line.startsWith('<ul>') &&
+            !line.startsWith('</ul>') &&
+            !line.startsWith('<p>')) {
           return `<p>${line}</p>`;
         }
         return line;
       }).join('');
 
+      // Temizlik
       html = html
         .replace(/<p><\/p>/g, '')
         .replace(/<p>(<h3>)/g, '$1').replace(/(<\/h3>)<\/p>/g, '$1')
